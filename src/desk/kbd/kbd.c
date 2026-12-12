@@ -44,13 +44,16 @@ static void default_sink(desk_action_t a) {
     fprintf(stderr, "desk: key action %s\n", action_name(a));
 }
 
-void kbd_pass(const struct desk_config *c, const struct desk_io *io) {
-    desk_action_t a = DESK_ACT_NONE;
+void kbd_report(const struct desk_config *c, int ch) {
+    desk_action_t a = kbd_dispatch(c, ch);
 
-    if (io->tty_poll(KBD_POLL_MS) > 0) a = kbd_dispatch(c, io->kbd_read());
     if (a == DESK_ACT_NONE) return;
     if (g_sink) g_sink(a);
     else default_sink(a);
+}
+
+void kbd_pass(const struct desk_config *c, const struct desk_io *io) {
+    if (io->tty_poll(KBD_POLL_MS) > 0) kbd_report(c, io->kbd_read());
 }
 
 /* The session helpers below are the whole tty lifecycle: the desk

@@ -21,6 +21,9 @@
 #define FAKE_MAX_IOCTLS 16
 #define FAKE_MAX_EVENTS 16
 
+#define FAKE_MAX_KILLS 8
+#define FAKE_MAX_INEV 16
+
 struct fake_state {
     int open_fail, getinfo_fail, claim_fail, mouse_fail, stop_on_poll;
     int lseek_fail, write_fail, alloc_fail;
@@ -28,6 +31,7 @@ struct fake_state {
     struct fb_info info;
     long spawn_pid;
     int wait_status, wait_calls, spawn_calls, wait_retry_first;
+    int hold_children; /* WNOHANG reaps only when clear (M3 running apps) */
     struct desk_pointer events[FAKE_MAX_EVENTS];
     int n_events, next_event;
     char markers[FAKE_MAX_MARKERS][64];
@@ -36,6 +40,16 @@ struct fake_state {
     int n_ioctls, opens, closes, claims, releases;
     long writes, lseeks;
     char spawn_path[64];
+    /* M3 seams: focus refused by default (legacy path), kill log,
+     * scripted focus-ring events and pipe write capture. */
+    int focus_fail, focus_calls, focus_state;
+    int kills[FAKE_MAX_KILLS][2];
+    int n_kills;
+    struct desk_input_event inev[FAKE_MAX_INEV];
+    int n_inev, next_inev;
+    int pipe_calls, fcntl_calls, last_bind_arg;
+    unsigned char pipe_writes[64];
+    int n_pipe_writes;
 };
 
 static struct fake_state F;
@@ -49,6 +63,21 @@ static inline void fake_reset(void) {
     F.info.bpp = 16;
     F.info.pitch = 16;
     F.info.size = 64;
+    F.focus_fail = 1; /* legacy path unless an M3 test opts in */
+}
+
+/* Queue one raw input event for the focus ring (kind/code/down/a). */
+static inline void fake_inev(int kind, int code, int down, int a) {
+    struct desk_input_event *e;
+
+    if (F.n_inev >= FAKE_MAX_INEV) return;
+    e = &F.inev[F.n_inev++];
+    e->kind = (unsigned char)kind;
+    e->code = (unsigned char)code;
+    e->down = (unsigned char)down;
+    e->pad = 0;
+    e->a = a;
+    e->b = 0;
 }
 
 static inline void fake_event(int x, int y, int buttons) {
@@ -95,10 +124,13 @@ static inline long fake_lseek(int fd, long offset, int whence) {
     return F.lseek_fail ? -1 : offset;
 }
 
+static inline long fake_write_pipe(int fd, const void *buf,
+                                    unsigned long count);
+
 static inline long fake_write(int fd, const void *buf, unsigned long count) {
-    (void)fd;
-    (void)buf;
     F.writes++;
+    if (fd == 51) return fake_write_pipe(fd, buf, count); /* stdin pipe */
+    (void)buf;
     return F.write_fail ? -1 : (long)count;
 }
 
@@ -107,17 +139,76 @@ static inline long fake_spawn(const char *path, char *const argv[], int ring) {
     (void)ring;
     F.spawn_calls++;
     snprintf(F.spawn_path, sizeof F.spawn_path, "%s", path);
-    return F.spawn_pid;
+    return F.spawn_pid + F.spawn_calls - 1; /* distinct pid per call */
 }
 
 static inline long fake_waitpid(int pid, int *status, int options) {
-    (void)options;
     F.wait_calls++;
+    /* WNOHANG: a running child answers 0 unless hold_children is clear
+     * (the default, so the legacy tests reap at the first poll). */
+    if (options & DESK_WNOHANG) {
+        if (F.hold_children) return 0;
+        *status = F.wait_status;
+        return pid;
+    }
     /* The kernel can park a waiter and answer -ENOENT (runtime.c); the
      * desk must retry instead of treating it as the app's exit code. */
     if (F.wait_calls == 1 && F.wait_retry_first) return -DESK_ENOENT;
     *status = F.wait_status;
     return pid;
+}
+
+/* M3 seams: focus is refused by default so the legacy tests keep the
+ * blocking path; M3 tests set F.focus_fail = 0 explicitly. */
+static inline long fake_input_focus(int on) {
+    F.focus_calls++;
+    if (F.focus_fail) return -16; /* -EBUSY */
+    F.focus_state = on;
+    return 0;
+}
+
+static inline long fake_input_read(void *buf, unsigned long len,
+                                   unsigned long flags) {
+    struct desk_input_event *out = buf;
+    unsigned long cap = len / sizeof *out;
+    unsigned long n = 0;
+
+    (void)flags;
+    while (n < cap && F.next_inev < F.n_inev) out[n++] = F.inev[F.next_inev++];
+    return n > 0 ? (long)(n * sizeof *out) : -11; /* -EAGAIN */
+}
+
+static inline long fake_kill(int pid, int sig) {
+    if (F.n_kills < FAKE_MAX_KILLS) {
+        F.kills[F.n_kills][0] = pid;
+        F.kills[F.n_kills][1] = sig;
+    }
+    F.n_kills++;
+    return 0;
+}
+
+static inline long fake_pipe(int *fds) {
+    F.pipe_calls++;
+    fds[0] = 50;
+    fds[1] = 51;
+    return 0;
+}
+
+static inline long fake_fcntl(int fd, int cmd, long arg) {
+    (void)fd;
+    F.fcntl_calls++;
+    if (cmd == DESK_F_BIND_STDIO) F.last_bind_arg = (int)arg;
+    return 0;
+}
+
+/* Capture writes aimed at a pipe fd (the app's stdin). */
+static inline long fake_write_pipe(int fd, const void *buf,
+                                    unsigned long count) {
+    if (fd == 51 && F.n_pipe_writes + (int)count <= 64) {
+        memcpy(F.pipe_writes + F.n_pipe_writes, buf, count);
+        F.n_pipe_writes += (int)count;
+    }
+    return (long)count;
 }
 
 static inline long fake_mouse_read(void *out) {
@@ -178,6 +269,7 @@ static const struct desk_io FAKE_IO = {
     fake_tty_raw,    fake_tty_restore, fake_tty_poll, fake_kbd_read,
     fake_catch_signals, fake_delay, fake_frame_alloc, fake_frame_free,
     fake_read_file,  fake_clock_gettime,
+    fake_input_focus, fake_input_read, fake_kill, fake_pipe, fake_fcntl,
 };
 
 static inline void fake_sink(const char *marker) {

@@ -143,12 +143,37 @@ static long io_clock_gettime(int clk_id, struct desk_timespec *ts) {
     return 0;
 }
 
+/* M3 P2-A seams: raw input focus + ring drain via the libonyxc
+ * wrappers, job-control kill, pipe and fcntl for the stdin plumbing. */
+static long io_input_focus(int on) {
+    return _onyx_input_focus(on);
+}
+
+static long io_input_read(void *buf, unsigned long len,
+                          unsigned long flags) {
+    return _onyx_input_read(buf, (size_t)len, flags);
+}
+
+static long io_kill(int pid, int sig) {
+    return _onyx_kill(pid, sig);
+}
+
+static long io_pipe(int *fds) {
+    return _onyx_pipe(fds);
+}
+
+static long io_fcntl(int fd, int cmd, long arg) {
+    return _onyx_fcntl(fd, cmd, arg);
+}
+
 static const struct desk_io ONYX_IO = {
     io_open,       io_close,      io_ioctl,      io_lseek,
     io_write,      io_spawn,      io_waitpid,    io_mouse_read,
     io_tty_raw,    io_tty_restore, io_tty_poll,  io_kbd_read,
     io_catch_signals, io_delay,   io_frame_alloc, io_frame_free,
     io_read_file,  io_clock_gettime,
+    io_input_focus, io_input_read, io_kill,     io_pipe,
+    io_fcntl,
 };
 
 const struct desk_io *desk_io_default(void) { return &ONYX_IO; }

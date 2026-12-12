@@ -84,6 +84,7 @@ static const struct desk_io KEY_IO = {
     k_raw,        k_restore,      k_poll,        k_read,
     fake_catch_signals, fake_delay, fake_frame_alloc, fake_frame_free,
     fake_read_file, fake_clock_gettime,
+    fake_input_focus, fake_input_read, fake_kill, fake_pipe, fake_fcntl,
 };
 
 /* fake_config zeroes the binds; put the built-in ones back. */

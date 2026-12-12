@@ -42,9 +42,12 @@ applications do not claim the framebuffer themselves: the desk owns it
 from `DESK_READY` to `DESK_EXIT`, and the launcher comes back when an
 application exits.
 
-Input in v1 is mouse-only (`SYS_mouse_read`). Keyboard routing and
-`SIGSTOP`/`SIGCONT` application switching are deferred to the kernel
-input-routing milestone (M3).
+Input (M3, kernel P2-A): the desk holds the exclusive input focus
+(`input_focus`, syscall 105) and drains raw events (`input_read`, 106).
+The `bind=switch:alt-tab` hotkey cycles the active window — the
+previous app gets `SIGSTOP`, the next one `SIGCONT` — and key events
+are forwarded to the active app's stdin pipe only; the launcher is
+repainted when the active app exits. Mouse stays on `SYS_mouse_read`.
 
 ----
 
@@ -70,15 +73,19 @@ Every session step prints a marker on stdout (one line, flushed), so a
 boot log can be checked from outside QEMU:
 
 - `DESK_READY`: framebuffer opened, `GET_INFO` passed, claim granted.
+- `INPUT_FOCUS 1`: P2-A input focus acquired (M3 mode).
 - `APP_STARTED <name> <pid>`: managed launch of `/bin/<name>`.
+- `APP_SUSPEND <name> <pid>` / `APP_RESUME <name> <pid>`: window switch
+  (SIGSTOP/SIGCONT); `APP_SWITCH <from_pid> <to_pid>` follows.
+- `INPUT_KEY <pid> <byte>`: one key byte forwarded to the active app.
 - `APP_RETURN <status>`: the application exited with `status`.
 - `DESK_EXIT <code>`: session end; 0 is a clean exit, 3 means no
   framebuffer or a refused claim.
 
 Two command-line hooks serve scripted runs:
 
-- `--autostart NAME`: launch `/bin/NAME` right after the first panel
-  paint.
+- `--autostart NAME[,NAME...]`: launch one or more `/bin` apps right
+  after the first panel paint.
 - `--once`: exit after the first launched application returns
   (autostarted or picked in the launcher).
 
@@ -173,9 +180,12 @@ OnyxDesktop: окружение рабочего стола экосистемы
 `DESK_READY` до `DESK_EXIT`, а лаунчер возвращается, когда приложение
 завершается.
 
-Ввод в v1: только мышь (`SYS_mouse_read`). Маршрутизация клавиатуры и
-переключение приложений через `SIGSTOP`/`SIGCONT` отложены до вехи
-маршрутизации ввода в ядре (M3).
+Ввод (M3, ядро P2-A): деск держит эксклюзивный input focus
+(`input_focus`, syscall 105) и читает сырые события (`input_read`, 106).
+Хоткей `bind=switch:alt-tab` переключает активное окно — предыдущее
+приложение получает `SIGSTOP`, следующее `SIGCONT`; клавиши уходят
+только в stdin-pipe активного приложения, лаунчер перерисовывается при
+выходе активного приложения. Мышь — по-прежнему `SYS_mouse_read`.
 
 ----
 

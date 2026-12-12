@@ -45,6 +45,10 @@ void kbd_reclaim(const struct desk_io *io, int kbd);
  * this between launches). */
 void kbd_pass(const struct desk_config *c, const struct desk_io *io);
 
+/* Dispatch one already-read byte (M3: the byte came from the input
+ * ring, not the tty) and report the bound action through the sink. */
+void kbd_report(const struct desk_config *c, int ch);
+
 /* NULL restores the shipped stderr sink. */
 void kbd_set_action_sink(void (*sink)(desk_action_t action));
 

@@ -138,12 +138,27 @@ static inline long stub_clock_gettime(int clk_id, struct desk_timespec *ts) {
     return -1;
 }
 
+/* M3 seams never fire in the photo tests: quiet refusals. */
+static inline long stub_input_focus(int on) { (void)on; return -1; }
+static inline long stub_input_read(void *buf, unsigned long len,
+                                  unsigned long flags) {
+    (void)buf; (void)len; (void)flags;
+    return -1;
+}
+static inline long stub_kill(int pid, int sig) { (void)pid; (void)sig; return -1; }
+static inline long stub_pipe(int *fds) { (void)fds; return -1; }
+static inline long stub_fcntl(int fd, int cmd, long arg) {
+    (void)fd; (void)cmd; (void)arg;
+    return -1;
+}
+
 static const struct desk_io PHOTO_IO = {
     stub_open,       stub_close,     stub_ioctl,     stub_lseek,
     stub_write,      stub_spawn,     stub_waitpid,   stub_mouse_read,
     stub_tty_raw,    stub_tty_restore, stub_tty_poll, stub_kbd_read,
     stub_catch_signals, stub_delay,  stub_frame_alloc, stub_frame_free,
     files_read,      stub_clock_gettime,
+    stub_input_focus, stub_input_read, stub_kill, stub_pipe, stub_fcntl,
 };
 
 #endif /* TEST_BMP_FAKE_H */

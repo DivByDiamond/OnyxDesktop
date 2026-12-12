@@ -42,6 +42,7 @@ static const struct desk_io BAR_IO = {
     fake_catch_signals, fake_delay, fake_frame_alloc, fake_frame_free,
     fake_read_file,
     b_clock,
+    fake_input_focus, fake_input_read, fake_kill, fake_pipe, fake_fcntl,
 };
 
 /* A provider table with no clock seam at all: the NULL-seam case. */

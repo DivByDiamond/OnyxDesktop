@@ -17,7 +17,7 @@ ROOT    := ../..
 
 .PHONY: test clean
 
-test: test_harness config/test_config config/test_binds ui/test_ui_panel ui/test_ui_launcher ui/test_ui_edges desk/test_desk desk/test_desk_events desk/test_desk_fb kbd/test_kbd bmp/test_bmp bmp/test_photo bar/test_bar
+test: test_harness config/test_config config/test_binds ui/test_ui_panel ui/test_ui_launcher ui/test_ui_edges desk/test_desk desk/test_desk_events desk/test_desk_fb kbd/test_kbd bmp/test_bmp bmp/test_photo bar/test_bar session/test_session
 	./test_harness
 	./config/test_config
 	./config/test_binds
@@ -31,6 +31,7 @@ test: test_harness config/test_config config/test_binds ui/test_ui_panel ui/test
 	./bmp/test_bmp
 	./bmp/test_photo
 	./bar/test_bar
+	./session/test_session
 
 test_harness: test_harness.c
 	$(CC) $(CFLAGS) -o $@ $<
@@ -55,8 +56,8 @@ ui/test_ui_launcher: ui/test_ui_launcher.c ui/test_ui_util.h $(UI_SRCS) $(UI_HDR
 ui/test_ui_edges: ui/test_ui_edges.c $(UI_SRCS) $(UI_HDRS)
 	$(CC) $(CFLAGS) -I $(ROOT)/src -o $@ ui/test_ui_edges.c $(UI_SRCS)
 
-DESK_SRCS := $(ROOT)/src/desk/desk.c $(ROOT)/src/desk/io.c $(ROOT)/src/desk/kbd/kbd.c $(UI_SRCS)
-DESK_HDRS := $(ROOT)/src/desk/desk.h $(ROOT)/src/desk/kbd/kbd.h $(UI_HDRS)
+DESK_SRCS := $(ROOT)/src/desk/desk.c $(ROOT)/src/desk/io.c $(ROOT)/src/desk/kbd/kbd.c $(ROOT)/src/desk/session/session.c $(ROOT)/src/desk/session/sess_io.c $(ROOT)/src/desk/session/legacy.c $(UI_SRCS)
+DESK_HDRS := $(ROOT)/src/desk/desk.h $(ROOT)/src/desk/kbd/kbd.h $(ROOT)/src/desk/session/session.h $(UI_HDRS)
 
 desk/test_desk: desk/test_desk.c desk/fake_desk.h $(DESK_SRCS) $(DESK_HDRS)
 	$(CC) $(CFLAGS) -I $(ROOT)/src -o $@ desk/test_desk.c $(DESK_SRCS)
@@ -69,6 +70,9 @@ desk/test_desk_fb: desk/test_desk_fb.c desk/fake_desk.h $(DESK_SRCS) $(DESK_HDRS
 
 kbd/test_kbd: kbd/test_kbd.c kbd/fake_kbd.h desk/fake_desk.h $(DESK_SRCS) $(DESK_HDRS)
 	$(CC) $(CFLAGS) -I $(ROOT)/src -o $@ kbd/test_kbd.c $(DESK_SRCS)
+
+session/test_session: session/test_session.c $(ROOT)/src/desk/session/session.c $(ROOT)/src/desk/session/session.h $(DESK_HDRS)
+	$(CC) $(CFLAGS) -I $(ROOT)/src -o $@ session/test_session.c $(ROOT)/src/desk/session/session.c $(ROOT)/src/config/config.c $(ROOT)/src/config/bind.c)
 
 WIDGET_HDRS := $(ROOT)/src/widgets/bmp.h $(ROOT)/src/widgets/photo.h
 BMP_SRCS := $(ROOT)/src/widgets/bmp.c $(UI_SRCS)
@@ -86,4 +90,4 @@ bar/test_bar: bar/test_bar.c bar/fake_bar.h $(BAR_SRCS) $(ROOT)/src/widgets/bar/
 	$(CC) $(CFLAGS) -I $(ROOT)/src -o $@ bar/test_bar.c $(BAR_SRCS) $(DESK_SRCS)
 
 clean:
-	rm -f test_harness config/test_config config/test_binds ui/test_ui_panel ui/test_ui_launcher ui/test_ui_edges desk/test_desk desk/test_desk_events desk/test_desk_fb kbd/test_kbd bmp/test_bmp bmp/test_photo bar/test_bar
+	rm -f test_harness config/test_config config/test_binds ui/test_ui_panel ui/test_ui_launcher ui/test_ui_edges desk/test_desk desk/test_desk_events desk/test_desk_fb kbd/test_kbd bmp/test_bmp bmp/test_photo bar/test_bar session/test_session

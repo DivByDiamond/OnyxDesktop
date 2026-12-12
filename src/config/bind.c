@@ -60,6 +60,9 @@ static int action_index(const char *a, int len) {
     if (len == 7 && memcmp(a, "console", 7) == 0) {
         return DESK_BIND_CONSOLE;
     }
+    if (len == 6 && memcmp(a, "switch", 6) == 0) {
+        return DESK_BIND_SWITCH;
+    }
     return -1;
 }
 
@@ -102,10 +105,21 @@ int cfg_parse_bind(const char *v, int len, struct desk_config *c) {
         return 0;
     }
     k = cfg_skip_space_until(colon + 1, v + len);
-    key = parse_key(k, (int)(cfg_trim_end(k, v + len) - k));
-    if (key < 0) {
-        fprintf(stderr, "desk: config: bind= key is ignored\n");
-        return 0;
+    {
+        const char *kend = cfg_trim_end(k, v + len);
+        /* The switch action also accepts the chord name "alt-tab". */
+        if (idx == DESK_BIND_SWITCH && kend - k == 7 &&
+            memcmp(k, "alt-tab", 7) == 0) {
+            c->bind_key[idx] = DESK_KEY_TAB;
+            c->switch_alt = 1;
+            return 0;
+        }
+        key = parse_key(k, (int)(kend - k));
+        if (key < 0) {
+            fprintf(stderr, "desk: config: bind= key is ignored\n");
+            return 0;
+        }
+        if (idx == DESK_BIND_SWITCH) c->switch_alt = 0;
     }
     /* A repeated action overwrites: the last line wins. */
     c->bind_key[idx] = (char)key;

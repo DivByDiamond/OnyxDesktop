@@ -7,12 +7,15 @@
  *   panel_height=24
  *   app=osnake
  *   bind=launcher:esc
+ *   bind=switch:alt-tab
  *   photo=/etc/desk-logo.bmp,540,560
  *
  * Unknown keys are ignored. panel_height must be 1..200; each app
  * name is 1..DESK_NAME_MAX-1 characters and must not contain
  * whitespace. bind=<action>:<key> maps launcher or console to esc,
- * tab, enter or one printable ASCII character. photo=<path>,<x>,<y>
+ * tab, enter or one printable ASCII character; the switch action
+ * (M3 window cycling) additionally accepts the chord name
+ * "alt-tab". photo=<path>,<x>,<y>
  * adds up to DESK_MAX_PHOTOS photos with a comma-free path of at
  * most DESK_PATH_MAX-1 characters and non-negative decimal
  * coordinates. Malformed panel_height/app values fail the whole
@@ -36,15 +39,19 @@
 #define DESK_KEY_TAB 9
 #define DESK_KEY_ENTER 13
 
-/* bind_key slots: [0] toggles the launcher, [1] the console. */
+/* bind_key slots: [0] toggles the launcher, [1] the console, [2] is
+ * the M3 switch hotkey (cycles the active app); switch_alt marks the
+ * chord form "alt-tab" (default) as opposed to a plain key. */
 #define DESK_BIND_LAUNCHER 0
 #define DESK_BIND_CONSOLE 1
+#define DESK_BIND_SWITCH 2
 
 struct desk_config {
     int panel_height;
     int n_apps;
     char apps[DESK_MAX_APPS][DESK_NAME_MAX];
-    char bind_key[2];
+    char bind_key[3];
+    int switch_alt;
     int n_photos;
     char photos[DESK_MAX_PHOTOS][DESK_PATH_MAX];
     int photo_x[DESK_MAX_PHOTOS];

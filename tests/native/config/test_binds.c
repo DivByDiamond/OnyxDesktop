@@ -185,11 +185,37 @@ static void test_m2_lines_coexist_with_v1(void) {
     CHECK(M2_DEFAULTS(c));
 }
 
+static void test_bind_switch_action(void) {
+    struct desk_config c;
+
+    printf("M3 bind=switch lines:\n");
+    /* The default is the alt-tab chord. */
+    desk_config_default(&c);
+    CHECK(c.bind_key[DESK_BIND_SWITCH] == DESK_KEY_TAB && c.switch_alt == 1);
+    /* The chord by name, and a plain-key override. */
+    CHECK(desk_config_parse("bind=switch:alt-tab\n", &c) == 0);
+    CHECK(c.bind_key[DESK_BIND_SWITCH] == DESK_KEY_TAB && c.switch_alt == 1);
+    CHECK(desk_config_parse("bind=switch:q\n", &c) == 0);
+    CHECK(c.bind_key[DESK_BIND_SWITCH] == 'q' && c.switch_alt == 0);
+    CHECK(desk_config_parse("bind=switch:esc\n", &c) == 0);
+    CHECK(c.bind_key[DESK_BIND_SWITCH] == DESK_KEY_ESC && c.switch_alt == 0);
+    /* Bad switch lines are dropped, the previous line in the same
+     * file survives (each parse starts from the defaults). */
+    CHECK(desk_config_parse("bind=switch:esc\nbind=switch:no-such-key\n"
+                            "bind=switch\n", &c) == 0);
+    CHECK(c.bind_key[DESK_BIND_SWITCH] == DESK_KEY_ESC && c.switch_alt == 0);
+    /* The launcher/console binds are untouched by switch lines. */
+    CHECK(desk_config_parse("bind=switch:alt-tab\nbind=launcher:x\n", &c) == 0);
+    CHECK(c.bind_key[DESK_BIND_LAUNCHER] == 'x' &&
+          c.bind_key[DESK_BIND_SWITCH] == DESK_KEY_TAB && c.switch_alt == 1);
+}
+
 int main(void) {
     test_bind_defaults();
     test_bind_valid_keys();
     test_bind_invalid_lines();
     test_bind_duplicates();
+    test_bind_switch_action();
     test_photo_valid();
     test_photo_limit();
     test_photo_invalid_lines();

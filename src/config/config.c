@@ -125,9 +125,12 @@ void desk_config_default(struct desk_config *out) {
     }
     memset(out, 0, sizeof *out);
     out->panel_height = DESK_DEFAULT_PANEL_HEIGHT;
-    /* Default M2 keybinds: launcher on esc, console on tab. */
+    /* Default keybinds: launcher on esc, console on tab, M3 app
+     * switch on the alt-tab chord. */
     out->bind_key[DESK_BIND_LAUNCHER] = DESK_KEY_ESC;
     out->bind_key[DESK_BIND_CONSOLE] = DESK_KEY_TAB;
+    out->bind_key[DESK_BIND_SWITCH] = DESK_KEY_TAB;
+    out->switch_alt = 1;
     /* The built-in app list: the launcher is never empty, so a broken
      * or missing desk.conf still leaves the desktop usable. */
     strcpy(out->apps[0], "osnake");

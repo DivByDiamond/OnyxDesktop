@@ -179,6 +179,64 @@ static void test_spawn_fail_once_returns_to_launcher(void) {
     CHECK(release_is_last_ioctl());
 }
 
+/* M3: two autostarted apps, alt-tab switch, key forwarded to the
+ * active app's pipe, right-click quits; the parked app gets SIGCONT
+ * again at teardown. */
+static void test_m3_switch_and_forward(void) {
+    struct desk_config c;
+    const char *want[] = {
+        "INPUT_FOCUS 1", "DESK_READY",
+        "APP_STARTED osnake 7", "APP_STARTED ochat-gui 8",
+        "APP_SUSPEND osnake 7",
+        "APP_SUSPEND ochat-gui 8", "APP_RESUME osnake 7",
+        "APP_SWITCH 8 7", "INPUT_KEY 7 97", "DESK_EXIT 0",
+    };
+
+    fake_install();
+    fake_config(&c, 2);
+    c.bind_key[DESK_BIND_SWITCH] = DESK_KEY_TAB; /* alt-tab chord */
+    c.switch_alt = 1;
+    F.focus_fail = 0;      /* M3 mode: input focus acquired */
+    F.hold_children = 1;   /* both apps keep running */
+    fake_inev(DESK_EV_KEY, DESK_WIRE_LALT, 1, 0);
+    fake_inev(DESK_EV_KEY, DESK_WIRE_TAB, 1, 0);   /* alt+tab: switch */
+    fake_inev(DESK_EV_KEY, DESK_WIRE_LETTER, 1, 'a'); /* to active app */
+    fake_event(0, 0, 0);                          /* neutral pass */
+    fake_event(0, 0, DESK_BTN_EXIT);
+    CHECK(desk_run(&c, "osnake,ochat-gui", 0) == 0);
+    CHECK(markers_exact(want, 10));
+    /* SIGSTOP old / SIGCONT new on switch, SIGCONT at teardown. */
+    CHECK(F.n_kills == 4);
+    CHECK(F.kills[0][0] == 7 && F.kills[0][1] == DESK_SIGSTOP);
+    CHECK(F.kills[1][0] == 8 && F.kills[1][1] == DESK_SIGSTOP);
+    CHECK(F.kills[2][0] == 7 && F.kills[2][1] == DESK_SIGCONT);
+    CHECK(F.kills[3][0] == 8 && F.kills[3][1] == DESK_SIGCONT);
+    /* 'a' went to the active app's stdin pipe, not the tty. */
+    CHECK(F.n_pipe_writes == 1 && F.pipe_writes[0] == 'a');
+    CHECK(F.pipe_calls == 2 && F.focus_state == 0); /* focus released */
+    CHECK(release_is_last_ioctl());
+}
+
+/* M3: the active app exits -> reaped via WNOHANG, launcher repaints,
+ * --once leaves right after the first return. */
+static void test_m3_reap_once(void) {
+    struct desk_config c;
+    const char *want[] = {"INPUT_FOCUS 1", "DESK_READY",
+                          "APP_STARTED osnake 7", "APP_RETURN 0",
+                          "DESK_EXIT 0"};
+
+    fake_install();
+    fake_config(&c, 2);
+    F.focus_fail = 0;
+    c.bind_key[DESK_BIND_SWITCH] = DESK_KEY_TAB;
+    c.switch_alt = 1;
+    /* hold_children clear: the first WNOHANG poll reaps the child. */
+    fake_event(0, 0, DESK_BTN_EXIT); /* never reached: once exits first */
+    CHECK(desk_run(&c, "osnake", 1) == 0);
+    CHECK(markers_exact(want, 5));
+    CHECK(F.wait_calls == 1 && F.releases == 1);
+}
+
 int main(void) {
     test_click_launch_and_return();
     test_click_second_app();
@@ -190,6 +248,8 @@ int main(void) {
     test_mouse_error_exits();
     test_stop_request_exits();
     test_default_config_built_in_list();
+    test_m3_switch_and_forward();
+    test_m3_reap_once();
     printf("\ntest_desk_events: %d checks, %d failures\n", checks, failures);
     return failures > 0;
 }
