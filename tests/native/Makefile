@@ -72,7 +72,7 @@ kbd/test_kbd: kbd/test_kbd.c kbd/fake_kbd.h desk/fake_desk.h $(DESK_SRCS) $(DESK
 	$(CC) $(CFLAGS) -I $(ROOT)/src -o $@ kbd/test_kbd.c $(DESK_SRCS)
 
 session/test_session: session/test_session.c $(ROOT)/src/desk/session/session.c $(ROOT)/src/desk/session/session.h $(DESK_HDRS)
-	$(CC) $(CFLAGS) -I $(ROOT)/src -o $@ session/test_session.c $(ROOT)/src/desk/session/session.c $(ROOT)/src/config/config.c $(ROOT)/src/config/bind.c)
+	$(CC) $(CFLAGS) -I $(ROOT)/src -o $@ session/test_session.c $(ROOT)/src/desk/session/session.c $(ROOT)/src/config/config.c $(ROOT)/src/config/bind.c
 
 WIDGET_HDRS := $(ROOT)/src/widgets/bmp.h $(ROOT)/src/widgets/photo.h
 BMP_SRCS := $(ROOT)/src/widgets/bmp.c $(UI_SRCS)
